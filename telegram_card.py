@@ -49,12 +49,28 @@ def brief_caption(item):
     if info:row.append("📝 <b>Догляд:</b> "+e(info))
     if isinstance(item.get("application_count"),int) and item["application_count"]>0:
         row.append("✉️ <b>Заявок на сайті:</b> "+str(item["application_count"]))
-    # If HTML length (including tags) exceeds limit, trim optional lines.
-    while len("\n".join(row))>CAP_LIMIT and len(row)>5:
-        # Duties then applicants are least important relative to title/status.
-        removable=next((i for i,s in enumerate(row) if "📝" in s),None)
-        if removable is None:removable=len(row)-1
+    # Leave the original details intact whenever the introduction fits.
+    intro = oldfmt.brief(item.get("introduction"), 240)
+    prefix = "💬 <b>Від власника:</b> "
+    reserve = len(prefix) + 1 + min(90, len(e(intro))) if intro else 0
+    while len("\n".join(row)) + reserve > CAP_LIMIT and len(row) > 5:
+        removable = next((i for i, line in enumerate(row) if line.startswith("📝")), None)
+        if removable is None:
+            if row[-1].startswith(("🐾", "🗓", "📍")):
+                break
+            removable = len(row) - 1
         row.pop(removable)
+    if intro:
+        room = CAP_LIMIT - len("\n".join(row)) - len(prefix) - 1
+        # Escape after clipping so Telegram never receives a partial HTML entity.
+        if len(e(intro)) > room:
+            intro = intro.rstrip("…")
+            while intro and len(e(intro)) + 1 > room:
+                intro = intro[:-1]
+            intro = intro.rstrip() + "…" if intro.strip() else ""
+        if intro:
+            after_dates = next(i for i, line in enumerate(row) if line.startswith("🗓"))
+            row.insert(after_dates + 1, prefix + e(intro))
     return "\n".join(row)
 
 def _split_plain(text,maxchars=590):
