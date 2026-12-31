@@ -26,6 +26,7 @@ def fixture(when="2026-10-09T19:18:47+00:00", reviewing=False):
             "internet":"highSpeed"}
 
 
+@patch.object(d.monitor.plan, "today", new=lambda: datetime.date(2026, 10, 9))
 class TelegramTests(unittest.TestCase):
     def test_message_escapes_titles(self):
         x = fixture()

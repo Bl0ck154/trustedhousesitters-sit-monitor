@@ -286,10 +286,18 @@ def detail_cache(candidate, ttl_seconds=1800):
         if not cached.get("verified_by_detail"):return None
         # Time urgency and confirmed stays can change without the listing
         # changing. Re-evaluate notification eligibility on every scan.
-        cached["eligible_alert"]=plan.should_alert(cached,get_confirmed())
+        refresh_alert_policy(cached)
         return cached
     except (OSError,ValueError,KeyError,TypeError):
         return None
+
+def refresh_alert_policy(item):
+    """Recompute the reserve label with eligibility, including on cache hits."""
+    item["eligible_alert"] = plan.should_alert(item, get_confirmed())
+    item.pop("backup_reason", None)
+    if item["eligible_alert"] and plan.pet_tier(item) == "B":
+        item["backup_reason"] = "deadline"
+
 
 def validate_detail(candidate):
     state = get_state(candidate["url"])
@@ -327,7 +335,7 @@ def validate_detail(candidate):
                 output = enrich_detail(fingerprint(item, row, st), item)
                 output["public_can_apply"] = next(iter(apply_flags)) if len(apply_flags)==1 else None
                 output["verified_by_detail"] = True
-                output["eligible_alert"] = plan.should_alert(output,get_confirmed())
+                refresh_alert_policy(output)
                 path = (state.get("router") or {}).get("location", {}).get("pathname")
                 if path and path.endswith(f"/l/{candidate['listing_id']}/"):
                     output["url"] = BASE + path

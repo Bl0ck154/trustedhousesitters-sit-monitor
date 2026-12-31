@@ -39,7 +39,7 @@ def brief_caption(item):
         "🚆 "+("Громадський транспорт є" if item.get("transport_accessible") else "Транспорт уточнити")
           +"   📶 "+e(oldfmt.wifi_label(item)),
     ]
-    if item.get("pet_tier")=="B":
+    if item.get("backup_reason") == "deadline":
         row.insert(1,"🐕 <b>Резерв</b>")
     left=oldfmt.time_label(item)
     if left:row.append("⏱ <b>Можна залишити:</b> "+e(left))
