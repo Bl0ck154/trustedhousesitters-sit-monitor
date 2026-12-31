@@ -429,7 +429,7 @@ def main():
     cli.add_argument("--test-reply",type=int,default=None)
     cli.add_argument("--description-only",type=str,default=None)
     args=cli.parse_args()
-    events=legacy.read_events()
+    events=legacy.read_events(active_on=monitor.plan.today())
     if args.dry_run:
         print(json.dumps({"queue":len(events),"unique_listings":len({e["assignment_id"] for e in events})}))
         return 0

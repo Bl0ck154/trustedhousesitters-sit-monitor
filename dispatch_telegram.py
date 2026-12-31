@@ -21,16 +21,21 @@ ROOT = pathlib.Path(__file__).resolve().parent / "data"
 QUEUE = ROOT / "pending-notifications.jsonl"
 DB = ROOT / "telegram_delivery.sqlite3"
 
-def read_events():
+def read_events(active_on=None):
     if not QUEUE.exists():
         return []
     rows = []
-    for line in QUEUE.read_text(encoding="utf-8").splitlines():
+    # Unicode line separators inside JSON strings are listing text.
+    for line in QUEUE.read_text(encoding="utf-8").split("\n"):
+        if not line.strip():
+            continue
         try:
             item = json.loads(line)
             if not (item.get("assignment_id") and item.get("discovered_at")
                     and item.get("eligible_alert") and item.get("verified_by_detail")
                     and item.get("status") == "open"):
+                continue
+            if active_on and item.get("end") and dt.date.fromisoformat(item["end"]) <= active_on:
                 continue
             url = urlparse(str(item.get("url") or ""))
             if url.scheme != "https" or url.netloc != "www.trustedhousesitters.com":
@@ -77,7 +82,7 @@ def main():
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--limit", type=int, default=15)
     args = p.parse_args()
-    events = read_events()
+    events = read_events(active_on=monitor.plan.today())
     if args.dry_run:
         print(json.dumps({"queue_entries":len(events),"unique_events":len({e['event_key'] for e in events}),
                           "last_three": [{"id":x["assignment_id"],"city":x.get("city")}
