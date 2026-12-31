@@ -16,6 +16,7 @@ import urllib.error
 from zoneinfo import ZoneInfo
 
 import monitor
+from telegram_priority import alert_lane
 import telegram_format as fmt
 import telegram_controls as controls
 import telegram_quality as quality
@@ -45,18 +46,20 @@ def label(item):
     return '<a href="' + url + '"><b>' + html.escape(title) + '</b></a>'
 
 def caption(item):
-    return fmt.caption(item)
+    return card.caption(item)
 
 def send_open(token, chat_id, item,applied=False,ignored=False):
     # One Telegram message for each sit. A single photo allows inline
     # controls; the other two images are browsed using editMessageMedia.
+    text=card.caption(item)
+    markup=card.controls(item,applied=applied,ignored=ignored)
     first=card.cover(item)
     if first:
         try:
             args={
                 "chat_id":chat_id,"photo":photo_cache.resolve(first),
-                "caption":card.caption(item),"parse_mode":"HTML",
-                "reply_markup":card.controls(item,applied=applied,ignored=ignored)}
+                "caption":text,"parse_mode":"HTML",
+                "reply_markup":markup}
             try:
                 if api is ORIGINAL_API and args["photo"]==first:
                     response=fast_photos.send_photo(token,first,args)
@@ -77,8 +80,8 @@ def send_open(token, chat_id, item,applied=False,ignored=False):
                 raise
     # No media or invalid remote photo: still ONE text message, with buttons.
     response=api(token,"sendMessage",{
-        "chat_id":chat_id,"text":fmt.caption(item),"parse_mode":"HTML",
-        "reply_markup":controls.keyboard(item),
+        "chat_id":chat_id,"text":text,"parse_mode":"HTML",
+        "reply_markup":markup,
         "disable_web_page_preview":"true"})
     if not isinstance(response,dict) or not isinstance(response.get("message_id"),int):
         raise RuntimeError("Unexpected Telegram text result")
@@ -363,7 +366,11 @@ def deliver_queue(conn,token,chat_id,events,limit=15):
     sent=skipped=errors=0
     # Show the highest-value city/cat/transit sits first when several arrive together.
     ignored_ids=preferences.ignored_in_connection(conn)
-    for e in sorted(events,key=lambda x:quality.priority(x)['score'],reverse=True):
+    import housing_state
+    stays = housing_state.confirmed(conn)
+    window = monitor.plan.search_window(stays)
+    for e in sorted(events, key=lambda x: (
+            alert_lane(x, window, stays), -quality.priority(x)["score"], x.get("start", ""))):
         if str(e['assignment_id']) in ignored_ids:
             delivery_row(conn,e['event_key'],'dismissed')
             skipped+=1
